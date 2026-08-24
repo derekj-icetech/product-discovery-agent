@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "product_discovery_agent",
+  "project_id": "2404978f-2148-469e-9c4d-f8c69cd7ea45"
+}
