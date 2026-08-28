@@ -45,7 +45,15 @@ public sealed class JiraClient
         }
         catch (HttpRequestException ex)
         {
-            throw new JiraLookupException($"request failed: {ex.Message}");
+            throw new JiraLookupException($"request failed: {ex.Message}", ex);
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new JiraLookupException($"request timed out after {_httpClient.Timeout.TotalSeconds:0}s", ex);
+        }
+        catch (JsonException ex)
+        {
+            throw new JiraLookupException($"invalid response body for {key}: {ex.Message}", ex);
         }
     }
 }

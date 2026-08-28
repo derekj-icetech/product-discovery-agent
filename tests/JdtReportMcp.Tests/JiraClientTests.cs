@@ -166,4 +166,41 @@ public class JiraClientTests
 
         Assert.Equal("request failed: connection refused", exception.Message);
     }
+
+    [Fact]
+    public async Task GetIssueAsync_wraps_a_client_side_timeout_in_JiraLookupException()
+    {
+        var handler = new FakeHttpMessageHandler(_ => throw new TaskCanceledException("timed out", new TimeoutException()));
+        var httpClient = new HttpClient(handler);
+        var client = new JiraClient(httpClient, new JiraOptions
+        {
+            Site = "https://example.atlassian.net",
+            Email = "user@example.com",
+            ApiToken = "secret-token",
+        });
+
+        var exception = await Assert.ThrowsAsync<JiraLookupException>(() => client.GetIssueAsync("JDT-1"));
+
+        Assert.Contains("timed out", exception.Message);
+    }
+
+    [Fact]
+    public async Task GetIssueAsync_wraps_a_non_json_response_body_in_JiraLookupException()
+    {
+        var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("<html>not json</html>", Encoding.UTF8, "text/html"),
+        });
+        var httpClient = new HttpClient(handler);
+        var client = new JiraClient(httpClient, new JiraOptions
+        {
+            Site = "https://example.atlassian.net",
+            Email = "user@example.com",
+            ApiToken = "secret-token",
+        });
+
+        var exception = await Assert.ThrowsAsync<JiraLookupException>(() => client.GetIssueAsync("JDT-1"));
+
+        Assert.Contains("invalid response body", exception.Message);
+    }
 }
