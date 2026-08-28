@@ -128,4 +128,42 @@ public class JiraClientTests
             "?fields=summary,description,status,priority,labels,votes,created,updated,issuelinks&expand=renderedFields",
             handler.LastRequest.RequestUri.Query);
     }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound, "not found")]
+    [InlineData(HttpStatusCode.Forbidden, "forbidden")]
+    [InlineData(HttpStatusCode.Unauthorized, "unauthorized — check JIRA_API_TOKEN")]
+    [InlineData(HttpStatusCode.InternalServerError, "unexpected status 500")]
+    public async Task GetIssueAsync_maps_non_success_status_codes_to_JiraLookupException(HttpStatusCode statusCode, string expectedReason)
+    {
+        var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(statusCode));
+        var httpClient = new HttpClient(handler);
+        var client = new JiraClient(httpClient, new JiraOptions
+        {
+            Site = "https://example.atlassian.net",
+            Email = "user@example.com",
+            ApiToken = "secret-token",
+        });
+
+        var exception = await Assert.ThrowsAsync<JiraLookupException>(() => client.GetIssueAsync("JDT-1"));
+
+        Assert.Equal(expectedReason, exception.Message);
+    }
+
+    [Fact]
+    public async Task GetIssueAsync_wraps_transport_failures_in_JiraLookupException()
+    {
+        var handler = new FakeHttpMessageHandler(_ => throw new HttpRequestException("connection refused"));
+        var httpClient = new HttpClient(handler);
+        var client = new JiraClient(httpClient, new JiraOptions
+        {
+            Site = "https://example.atlassian.net",
+            Email = "user@example.com",
+            ApiToken = "secret-token",
+        });
+
+        var exception = await Assert.ThrowsAsync<JiraLookupException>(() => client.GetIssueAsync("JDT-1"));
+
+        Assert.Equal("request failed: connection refused", exception.Message);
+    }
 }

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -23,10 +24,28 @@ public sealed class JiraClient
             + "?fields=summary,description,status,priority,labels,votes,created,updated,issuelinks"
             + "&expand=renderedFields";
 
-        var response = await _httpClient.GetAsync(requestUri, cancellationToken);
+        try
+        {
+            using var response = await _httpClient.GetAsync(requestUri, cancellationToken);
 
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        return await JsonSerializer.DeserializeAsync<JiraIssueDto>(stream, cancellationToken: cancellationToken)
-            ?? throw new InvalidOperationException($"Jira returned an empty response body for {key}.");
+            if (!response.IsSuccessStatusCode)
+            {
+                throw response.StatusCode switch
+                {
+                    HttpStatusCode.NotFound => new JiraLookupException("not found"),
+                    HttpStatusCode.Forbidden => new JiraLookupException("forbidden"),
+                    HttpStatusCode.Unauthorized => new JiraLookupException("unauthorized — check JIRA_API_TOKEN"),
+                    _ => new JiraLookupException($"unexpected status {(int)response.StatusCode}"),
+                };
+            }
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            return await JsonSerializer.DeserializeAsync<JiraIssueDto>(stream, cancellationToken: cancellationToken)
+                ?? throw new JiraLookupException($"empty response body for {key}");
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new JiraLookupException($"request failed: {ex.Message}");
+        }
     }
 }
