@@ -11,6 +11,7 @@ builder.Logging.AddConsole(options =>
 });
 
 builder.Services.AddSingleton(JiraOptionsBinder.Bind(builder.Configuration));
+builder.Services.AddHttpClient<JiraClient>();
 
 builder.Services
     .AddMcpServer()
