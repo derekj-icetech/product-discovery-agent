@@ -2,6 +2,9 @@
 
 This file provides instructions and context for AI coding agents working on this project.
 
+## Development workflow
+This project uses the Superpowers skill system (obra/superpowers). Before starting any non-trivial coding task, check for and follow relevant Superpowers skills — brainstorm requirements, write a plan, and execute it in review-checkpointed stages rather than improvising a fix directly. Run `/using-superpowers` at the start of a session if unsure what's available.
+
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:970c3bf2 -->
 ## Beads Issue Tracker
 
