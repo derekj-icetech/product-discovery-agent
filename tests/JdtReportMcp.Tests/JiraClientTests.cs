@@ -1,6 +1,8 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using JdtReportMcp.Jira;
+using JdtReportMcp.Tests.Testing;
 
 namespace JdtReportMcp.Tests;
 
@@ -56,5 +58,74 @@ public class JiraClientTests
         _ = new JiraClient(httpClient, options);
 
         Assert.Equal("https://example.atlassian.net/", httpClient.BaseAddress!.ToString());
+    }
+
+    [Fact]
+    public async Task GetIssueAsync_deserializes_issue_from_a_successful_response()
+    {
+        const string json = """
+        {
+          "key": "JDT-123",
+          "fields": {
+            "summary": "Add dark mode support",
+            "status": { "name": "In Progress" },
+            "priority": { "name": "Medium" },
+            "labels": ["ux", "frontend"],
+            "votes": { "votes": 4 },
+            "created": "2026-01-15T09:30:00.000+0000",
+            "updated": "2026-02-01T14:12:00.000+0000",
+            "issuelinks": []
+          },
+          "renderedFields": {
+            "description": "<p>Users have requested a dark mode option.</p>"
+          }
+        }
+        """;
+        var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        });
+        var httpClient = new HttpClient(handler);
+        var client = new JiraClient(httpClient, new JiraOptions
+        {
+            Site = "https://example.atlassian.net",
+            Email = "user@example.com",
+            ApiToken = "secret-token",
+        });
+
+        var issue = await client.GetIssueAsync("JDT-123");
+
+        Assert.Equal("JDT-123", issue.Key);
+        Assert.Equal("Add dark mode support", issue.Fields.Summary);
+        Assert.Equal("In Progress", issue.Fields.Status.Name);
+        Assert.Equal("<p>Users have requested a dark mode option.</p>", issue.RenderedFields?.Description);
+    }
+
+    [Fact]
+    public async Task GetIssueAsync_requests_the_expected_path_and_query_string()
+    {
+        const string json = """
+        {"key":"JDT-1","fields":{"summary":"x","status":{"name":"Open"},"labels":[],"created":"","updated":"","issuelinks":[]}}
+        """;
+        var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        });
+        var httpClient = new HttpClient(handler);
+        var client = new JiraClient(httpClient, new JiraOptions
+        {
+            Site = "https://example.atlassian.net",
+            Email = "user@example.com",
+            ApiToken = "secret-token",
+        });
+
+        await client.GetIssueAsync("JDT-1");
+
+        Assert.NotNull(handler.LastRequest);
+        Assert.Equal(HttpMethod.Get, handler.LastRequest!.Method);
+        Assert.Equal("/rest/api/3/issue/JDT-1", handler.LastRequest.RequestUri!.AbsolutePath);
+        Assert.Equal(
+            "?fields=summary,description,status,priority,labels,votes,created,updated,issuelinks&expand=renderedFields",
+            handler.LastRequest.RequestUri.Query);
     }
 }
